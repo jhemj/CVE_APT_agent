@@ -1,0 +1,8 @@
+{
+  "name": "email-security-app",
+  "private": true,
+  "dependencies": {
+    "express": "^5.1.0",
+    "spamscanner": "^6.1.5"
+  }
+}

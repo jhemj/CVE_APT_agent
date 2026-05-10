@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>이메일 분석 서버 관리자 페이지</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif; line-height: 1.6; margin: 0; padding: 20px; background-color: #f4f7f6; color: #333; }
+        .container { max-width: 1600px; margin: auto; background: #fff; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h1, h2 { color: #2c3e50; border-bottom: 2px solid #e0e0e0; padding-bottom: 10px; }
+        .tab-container { border-bottom: 2px solid #e0e0e0; margin-bottom: 20px; }
+        .tab-button { background-color: transparent; border: none; padding: 15px 20px; cursor: pointer; font-size: 16px; transition: all 0.3s ease; border-bottom: 3px solid transparent; }
+        .tab-button.active { color: #3498db; border-bottom: 3px solid #3498db; font-weight: bold; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .section { margin-bottom: 30px; padding: 20px; border: 1px solid #e8e8e8; border-radius: 5px; }
+        label { display: block; font-weight: bold; margin-bottom: 8px; }
+        textarea, input[type="text"], select { width: 100%; padding: 10px; border-radius: 4px; border: 1px solid #ccc; font-size: 14px; box-sizing: border-box; }
+        .button-group { display: flex; gap: 10px; margin-top: 15px; }
+        .button { background-color: #3498db; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; text-decoration: none; display: inline-block; text-align: center; }
+        .button:hover { background-color: #2980b9; }
+        .button.secondary { background-color: #2ecc71; }
+        .button.secondary:hover { background-color: #27ae60; }
+        .button.tertiary { background-color: #95a5a6; }
+        .button.tertiary:hover { background-color: #7f8c8d; }
+        #message { margin-top: 15px; padding: 10px; border-radius: 4px; display: none; position: fixed; top: 20px; right: 20px; z-index: 1000; }
+        #message.success { background-color: #e8f5e9; color: #2e7d32; }
+        #message.error { background-color: #ffebee; color: #c62828; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 14px; table-layout: fixed; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; word-wrap: break-word; vertical-align: middle; }
+        th { background-color: #f2f2f2; font-weight: bold; position: relative; cursor: pointer;}
+        th .sort-indicator { float: right; color: #ccc; }
+        th .filter-input { width: calc(100% - 10px); padding: 5px; margin-top: 5px; border: 1px solid #ccc; border-radius: 3px; font-size: 12px; }
+        tbody tr:nth-child(even) { background-color: #f9f9f9; }
+        tbody tr:hover { background-color: #f1f1f1; }
+        .status-verified { color: #27ae60; font-weight: bold; }
+        .status-unverified { color: #e67e22; }
+        .status-match { color: #2980b9; }
+        .status-mismatch { color: #c0392b; font-weight: bold; }
+        .action-cell { display: flex; gap: 5px; }
+        .action-cell select { flex-grow: 1; }
+        .action-cell button { padding: 8px 12px; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>이메일 분석 서버 관리</h1>
+
+        <div class="tab-container">
+            <button class="tab-button active" onclick="openTab(event, 'uniques')">UNIQUES</button>
+            <button class="tab-button" onclick="openTab(event, 'logs')">LOGS</button>
+            <button class="tab-button" onclick="openTab(event, 'settings')">SETTING</button>
+        </div>
+
+        <div id="uniques" class="tab-content active">
+            <div class="section">
+                <h2>고유 분석 로그 (Uniques)</h2>
+                <input type="text" id="uniqueLogFilter" onkeyup="filterTable('uniqueLogTable', 'uniqueLogFilter')" placeholder="표 내용 필터링..." style="margin-bottom: 15px;">
+                <div style="overflow-x:auto;">
+                    <table id="uniqueLogTable">
+                        <thead></thead>
+                        <tbody><tr><td colspan="7" style="text-align:center;">로그를 불러오는 중입니다...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="logs" class="tab-content">
+            <div class="section">
+                <h2>전체 분석 로그 (Logs)</h2>
+                <div style="overflow-x:auto;">
+                    <table id="logTable">
+                        <thead></thead>
+                        <tbody><tr><td colspan="8" style="text-align:center;">로그를 불러오는 중입니다...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="settings" class="tab-content">
+            <div class="section">
+                <h2>데이터 다운로드</h2>
+                <p>현재까지 저장된 모든 분석 캐시 및 통계 로그를 CSV 파일로 다운로드합니다.</p>
+                <div class="button-group">
+                    <a href="/admin/api/download_csv" class="button tertiary">분석 캐시 CSV 다운로드</a>
+                    <a href="/admin/api/download_log_csv" class="button tertiary">통계 로그 CSV 다운로드</a>
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>화이트리스트 도메인 관리</h2>
+                <p>오신고 처리를 위한 도메인 목록입니다. 한 줄에 하나씩 또는 쉼표(,)로 구분하여 입력하세요.</p>
+                <label for="whitelist">도메인 목록:</label>
+                <textarea id="whitelist" placeholder="example.com, good-company.co.kr"></textarea>
+                <div class="button-group">
+                    <button class="button secondary" onclick="loadWhitelist()">현재 목록 불러오기</button>
+                    <button class="button" onclick="saveWhitelist()">화이트리스트 저장</button>
+                </div>
+            </div>
+        </div>
+        <div id="message"></div>
+    </div>
+
+    <script>
+        // --- 전역 변수 ---
+        const messageDiv = document.getElementById('message');
+        let allLogsData = [];
+        let logSortState = { column: 0, direction: 'desc' };
+        const classificationOptions = ["오신고", "오신고(WL)", "캠페인", "피싱", "피싱(VT)", "스팸", "악성코드", "정상"];
+
+        // --- 탭 관리 ---
+        function openTab(evt, tabName) {
+            let i, tabcontent, tabbuttons;
+            tabcontent = document.getElementsByClassName("tab-content");
+            for (i = 0; i < tabcontent.length; i++) { tabcontent[i].style.display = "none"; }
+            tabbuttons = document.getElementsByClassName("tab-button");
+            for (i = 0; i < tabbuttons.length; i++) { tabbuttons[i].className = tabbuttons[i].className.replace(" active", ""); }
+            document.getElementById(tabName).style.display = "block";
+            evt.currentTarget.className += " active";
+        }
+
+        // --- 메시지 및 설정 관리 ---
+        function showMessage(text, type) {
+            messageDiv.textContent = text;
+            messageDiv.className = type;
+            messageDiv.style.display = 'block';
+            setTimeout(() => { messageDiv.style.display = 'none'; }, 5000);
+        }
+
+        async function loadWhitelist() {
+            try {
+                const response = await fetch('/admin/api/whitelist');
+                if (!response.ok) throw new Error(`서버 오류: ${response.statusText}`);
+                const data = await response.json();
+                document.getElementById('whitelist').value = data.whitelist.join('\n');
+                showMessage('화이트리스트를 성공적으로 불러왔습니다.', 'success');
+            } catch (error) { showMessage(`오류: ${error.message}`, 'error'); }
+        }
+
+        async function saveWhitelist() {
+            const domains = document.getElementById('whitelist').value.split(/[\n,]+/).map(d => d.trim()).filter(d => d);
+            try {
+                const response = await fetch('/admin/api/whitelist', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ whitelist: domains }),
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || '알 수 없는 오류');
+                showMessage(data.message, 'success');
+            } catch (error) { showMessage(`저장 실패: ${error.message}`, 'error'); }
+        }
+
+        // --- 데이터 로딩 및 테이블 렌더링 ---
+        async function loadData() {
+            try {
+                const response = await fetch('/admin/api/logs');
+                if (!response.ok) throw new Error(`서버 오류: ${response.statusText}`);
+                allLogsData = await response.json();
+                renderUniquesTable();
+                renderLogsTable();
+            } catch (error) {
+                const errorMsg = `<tr><td colspan="8" style="text-align:center; color:red;">로그 로딩 실패: ${error.message}</td></tr>`;
+                document.querySelector("#uniqueLogTable tbody").innerHTML = errorMsg;
+                document.querySelector("#logTable tbody").innerHTML = errorMsg;
+            }
+        }
+
+        function renderUniquesTable() {
+            const tableBody = document.querySelector("#uniqueLogTable tbody");
+            const tableHead = document.querySelector("#uniqueLogTable thead");
+            tableHead.innerHTML = '';
+            tableBody.innerHTML = '';
+
+            const headers = ['최초 요청', '발신자', '제목', 'AI 분류', '관리자 분류', '검증 여부', '신고 건수', '분류 지정'];
+            const headerRow = tableHead.insertRow();
+            headers.forEach(headerText => {
+                const th = document.createElement("th");
+                th.textContent = headerText;
+                headerRow.appendChild(th);
+            });
+
+            const uniqueLogs = {};
+            allLogsData.forEach(log => {
+                if (!uniqueLogs[log.cache_key]) {
+                    uniqueLogs[log.cache_key] = {
+                        firstEntry: log,
+                        count: 0,
+                        is_verified: log.is_verified,
+                        manual_classification: log.manual_classification
+                    };
+                }
+                uniqueLogs[log.cache_key].count++;
+                if (log.is_verified) {
+                    uniqueLogs[log.cache_key].is_verified = 1;
+                    uniqueLogs[log.cache_key].manual_classification = log.manual_classification;
+                }
+            });
+            
+            const uniqueEntries = Object.values(uniqueLogs).sort((a, b) => new Date(b.firstEntry.timestamp) - new Date(a.firstEntry.timestamp));
+
+            if (uniqueEntries.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="${headers.length}" style="text-align:center;">표시할 로그가 없습니다.</td></tr>`;
+                return;
+            }
+
+            uniqueEntries.forEach(item => {
+                const log = item.firstEntry;
+                const row = tableBody.insertRow();
+                row.insertCell().textContent = new Date(log.timestamp).toLocaleString();
+                row.insertCell().textContent = log.sender;
+                row.insertCell().textContent = log.subject;
+                row.insertCell().textContent = log.ai_classification || '-';
+                
+                const manualCell = row.insertCell();
+                manualCell.textContent = item.manual_classification || '-';
+                if (item.manual_classification) manualCell.classList.add('status-verified');
+
+                row.insertCell().innerHTML = item.is_verified ? '<span class="status-verified">완료</span>' : '<span class="status-unverified">미검증</span>';
+                row.insertCell().textContent = item.count;
+
+                const actionCell = row.insertCell();
+                actionCell.classList.add('action-cell');
+                const select = document.createElement('select');
+                classificationOptions.forEach(opt => {
+                    const option = document.createElement('option');
+                    option.value = opt;
+                    option.textContent = opt;
+                    if (opt === (item.manual_classification || log.ai_classification)) {
+                        option.selected = true;
+                    }
+                    select.appendChild(option);
+                });
+                const button = document.createElement('button');
+                button.textContent = '적용';
+                button.classList.add('button');
+                button.onclick = () => manualClassifyFromTable(log.cache_key, select.value);
+                actionCell.appendChild(select);
+                actionCell.appendChild(button);
+            });
+        }
+
+        async function manualClassifyFromTable(cacheKey, newClassification) {
+            if (!confirm(`'${newClassification}'(으)로 분류를 지정하시겠습니까?`)) return;
+            
+            try {
+                const response = await fetch('/manual_classify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cache_key: cacheKey, new_classification: newClassification }),
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || '알 수 없는 오류');
+                showMessage(data.message, 'success');
+                loadData(); // 변경사항 즉시 반영
+            } catch (error) {
+                showMessage(`분류 지정 실패: ${error.message}`, 'error');
+            }
+        }
+
+        function renderLogsTable() {
+            const tableHead = document.querySelector("#logTable thead");
+            tableHead.innerHTML = '';
+
+            const headers = ['요청 시간', '발신자', '제목', '캐시', 'AI 분류', '관리자 분류', '검증', '일치'];
+            const headerRow = tableHead.insertRow();
+            headers.forEach((headerText, index) => {
+                const th = document.createElement("th");
+                th.innerHTML = `${headerText} <span class="sort-indicator"></span>`;
+                th.onclick = () => sortLogsTable(index);
+                headerRow.appendChild(th);
+            });
+            const filterRow = tableHead.insertRow();
+            headers.forEach((_, index) => {
+                const cell = filterRow.insertCell();
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.placeholder = '필터...';
+                input.classList.add('filter-input');
+                input.onkeyup = () => filterAndSortLogs();
+                cell.appendChild(input);
+            });
+
+            filterAndSortLogs(); // Initial render
+        }
+
+        function filterAndSortLogs() {
+            const tableBody = document.querySelector("#logTable tbody");
+            tableBody.innerHTML = '';
+            const filters = Array.from(document.querySelectorAll('#logTable .filter-input')).map(input => input.value.toUpperCase());
+
+            let filteredData = allLogsData.filter(log => {
+                const rowValues = [
+                    new Date(log.timestamp).toLocaleString(), log.sender || '', log.subject || '',
+                    log.is_cache_hit ? '✅' : '❌', log.ai_classification || '', log.manual_classification || '',
+                    log.is_verified ? '완료' : '미검증',
+                    log.is_match === 1 ? '일치' : (log.is_match === 0 ? '불일치' : '')
+                ];
+                return filters.every((filter, i) => rowValues[i].toUpperCase().includes(filter));
+            });
+
+            filteredData.sort((a, b) => {
+                const valA = getSortValue(a, logSortState.column);
+                const valB = getSortValue(b, logSortState.column);
+                if (valA < valB) return logSortState.direction === 'asc' ? -1 : 1;
+                if (valA > valB) return logSortState.direction === 'asc' ? 1 : -1;
+                return 0;
+            });
+
+            if (filteredData.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="${filters.length}" style="text-align:center;">일치하는 로그가 없습니다.</td></tr>`;
+                return;
+            }
+
+            filteredData.forEach(log => {
+                const row = tableBody.insertRow();
+                row.insertCell().textContent = new Date(log.timestamp).toLocaleString();
+                row.insertCell().textContent = log.sender;
+                row.insertCell().textContent = log.subject;
+                row.insertCell().innerHTML = log.is_cache_hit ? '✅' : '❌';
+                row.insertCell().textContent = log.ai_classification || '-';
+                const manualCell = row.insertCell();
+                manualCell.textContent = log.manual_classification || '-';
+                if (log.manual_classification) manualCell.classList.add('status-verified');
+                row.insertCell().innerHTML = log.is_verified ? '<span class="status-verified">완료</span>' : '<span class="status-unverified">미검증</span>';
+                const matchCell = row.insertCell();
+                if (log.is_match === 1) {
+                    matchCell.innerHTML = '<span class="status-match">일치</span>';
+                } else if (log.is_match === 0) {
+                    matchCell.innerHTML = '<span class="status-mismatch">불일치</span>';
+                } else { matchCell.textContent = '-'; }
+            });
+            updateSortIndicators();
+        }
+
+        function getSortValue(log, columnIndex) {
+            switch (columnIndex) {
+                case 0: return new Date(log.timestamp);
+                case 1: return log.sender || '';
+                case 2: return log.subject || '';
+                case 3: return log.is_cache_hit;
+                case 4: return log.ai_classification || '';
+                case 5: return log.manual_classification || '';
+                case 6: return log.is_verified;
+                case 7: return log.is_match === null ? -1 : log.is_match;
+                default: return '';
+            }
+        }
+
+        function sortLogsTable(columnIndex) {
+            if (logSortState.column === columnIndex) {
+                logSortState.direction = logSortState.direction === 'asc' ? 'desc' : 'asc';
+            } else {
+                logSortState.column = columnIndex;
+                logSortState.direction = 'desc';
+            }
+            filterAndSortLogs();
+        }
+
+        function updateSortIndicators() {
+            document.querySelectorAll('#logTable th .sort-indicator').forEach((span, index) => {
+                if (index === logSortState.column) {
+                    span.textContent = logSortState.direction === 'asc' ? ' ▲' : ' ▼';
+                    span.style.color = '#333';
+                } else {
+                    span.textContent = '';
+                    span.style.color = '#ccc';
+                }
+            });
+        }
+        
+        function filterTable(tableId, filterInputId) {
+            const filter = document.getElementById(filterInputId).value.toUpperCase();
+            const table = document.getElementById(tableId);
+            const tr = table.getElementsByTagName("tr");
+            for (let i = 1; i < tr.length; i++) {
+                let display = "none";
+                const tds = tr[i].getElementsByTagName("td");
+                for (let j = 0; j < tds.length; j++) {
+                    if (tds[j]) {
+                        if ((tds[j].textContent || tds[j].innerText).toUpperCase().indexOf(filter) > -1) {
+                            display = "";
+                            break;
+                        }
+                    }
+                }
+                tr[i].style.display = display;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadWhitelist();
+            loadData();
+            document.querySelector('.tab-button').click();
+        });
+    </script>
+</body>
+</html>

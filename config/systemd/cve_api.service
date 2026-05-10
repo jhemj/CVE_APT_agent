@@ -1,0 +1,13 @@
+[Unit]
+Description=Uvicorn instance to serve CVE Intelligence API
+After=network.target
+
+[Service]
+User=appuser
+Group=www-data
+WorkingDirectory=/var/www/cve-intel-api
+Environment="PATH=/var/www/cve-intel-api/venv/bin"
+ExecStart=/var/www/cve-intel-api/venv/bin/uvicorn cve_app:app --host 127.0.0.1 --port 8000
+
+[Install]
+WantedBy=multi-user.target

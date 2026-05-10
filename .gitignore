@@ -1,0 +1,17 @@
+.env
+*.env
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.tar
+*.tar.gz
+cve_database.csv
+private-data/
+__pycache__/
+*.py[cod]
+venv/
+node_modules/
+.pm2/
+config/pm2-dump.pm2
